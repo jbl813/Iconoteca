@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Iconoteca — motor de estilos.
-Gera 10 estilos a partir dos SVGs-fonte Lineal Color em source/svg/:
+Gera 10 estilos a partir dos SVGs-fonte Lineal Color em
+source/svg/<categoria>/ (2436 conceitos, 60 categorias por catalogo.json):
  1 lineal-color  original (contorno #1B2433 sw6, cores chapadas, sombra/luz)
  2 flat-black    silhueta sólida #000000, detalhes vazados (evenodd, shapely)
  3 flat-white    igual ao 2, mas #FFFFFF
@@ -55,14 +56,45 @@ def spark_path(cx, cy, s):
         f"Q {cx-s*k} {cy-s*k} {cx} {cy-s} Z"
     )
 
+def _polys_of(g):
+    """Todos os Polygons dentro de g (recursivo, atravessa
+    GeometryCollections)."""
+    if g is None or g.is_empty:
+        return []
+    if isinstance(g, Polygon):
+        return [g]
+    if hasattr(g, "geoms"):
+        out = []
+        for h in g.geoms:
+            out += _polys_of(h)
+        return out
+    return []
+
+def polygonal(g):
+    """Só a parte poligonal de g. O make_valid do shapely 2.x devolve
+    GeometryCollection (com linhas/pontos) para polígonos inválidos; o
+    resto do motor só sabe lidar com polígonos."""
+    if g is None or g.is_empty:
+        return None
+    if isinstance(g, (Polygon, MultiPolygon)):
+        return g
+    ps = _polys_of(g)
+    if not ps:
+        return None
+    if len(ps) == 1:
+        return ps[0]
+    return MultiPolygon(ps)
+
 def valid(g):
-    """Repara geometrias inválidas (ex.: balão com rabinho que se toca)."""
+    """Repara geometrias inválidas (ex.: balão com rabinho que se toca)
+    e descarta as partes não-poligonais do reparo."""
     if g is None:
         return None
     try:
-        return make_valid(g) if not g.is_valid else g
+        g = make_valid(g) if not g.is_valid else g
     except Exception:
-        return g
+        pass
+    return polygonal(g)
 
 STYLES_DIR = os.path.dirname(os.path.abspath(__file__))
 BASE = os.path.dirname(STYLES_DIR)  # raiz do repo iconoteca/
@@ -381,14 +413,23 @@ def stroke_linestring(el):
                 cy + ry * math.sin(2 * math.pi * k / 40)) for k in range(41)]
         return LineString(pts)
     if t == "rect":
-        poly = fill_polygon(el)
-        return LineString(list(poly.exterior.coords)) if poly else None
+        poly = polygonal(fill_polygon(el))
+        if not poly:
+            return None
+        biggest = max(_polys_of(poly), key=lambda p: p.area)
+        return LineString(list(biggest.exterior.coords))
     return None
 
 def geom_signature(el):
     pts = shape_points(el)
     sig = tuple((round(x, 1), round(y, 1)) for x, y in pts[:60])
     return (tag(el), sig)
+
+def geom_key(el):
+    """Assinatura completa (todos os pontos) — para desduplicar elementos
+    idênticos sem confundir formas que só começam iguais."""
+    pts = shape_points(el)
+    return (tag(el), tuple((round(x, 1), round(y, 1)) for x, y in pts))
 
 def ring_path(ring):
     coords = [(round(x, 1), round(y, 1)) for x, y in ring.coords]
@@ -402,19 +443,7 @@ def ring_path(ring):
 def geom_to_path(geom):
     """MultiPolygon/Polygon -> d com subpaths (para fill-rule evenodd)."""
     parts = []
-    polys = []
-    if isinstance(geom, Polygon):
-        polys = [geom]
-    elif isinstance(geom, MultiPolygon):
-        polys = list(geom.geoms)
-    elif hasattr(geom, "geoms"):
-        polys = [g for g in geom.geoms if isinstance(g, Polygon)]
-        for g in geom.geoms:
-            if hasattr(g, "geoms"):
-                polys += [h for h in g.geoms if isinstance(h, Polygon)]
-    else:
-        return ""
-    for p in polys:
+    for p in _polys_of(geom):
         if p.is_empty or p.area < 0.5:
             continue
         parts.append(ring_path(p.exterior))
@@ -501,6 +530,17 @@ def convert_flat(root, name, mono):
             strokes.append({"el": el, "sw": sw, "stroke": stroke})
     if not fills and not strokes:
         raise ValueError(f"{name}: sem geometria")
+    # Desduplica fills idênticos (mesma geometria + cor): sem isso, duas
+    # cópias iguais se classificam mutuamente como "furo" (covered_by) e a
+    # forma some da silhueta — em 0.3.0 o flat de eye/terminal era só a
+    # faísca. 16 fontes têm fills duplicados (eye, terminal, lemon...).
+    _seen_fill, _fills = set(), []
+    for f in fills:
+        _k = (geom_key(f["el"]), f["fill"])
+        if _k not in _seen_fill:
+            _seen_fill.add(_k)
+            _fills.append(f)
+    fills = _fills
     # união de todos os fills (para classificação e contenção)
     all_fill_union = valid(unary_union([f["poly"] for f in fills])) if fills else None
     # furos: fills brancos contidos em outros fills
@@ -562,7 +602,7 @@ def convert_outline(root, name, mono):
     new = ET.Element("svg", {"xmlns": NS, "viewBox": "0 0 128 128"})
     ET.SubElement(new, "title").text = name
     seen = set()
-    is_linha = name.startswith("divider-")
+    is_linha = name in ("divider-left", "divider-middle", "divider-right")
     # sombras a descartar: fill em tom sombra/luz ou #C9D2E3, contido no bbox
     # de outra forma, na metade inferior e encostando no pé dela (não é faísca)
     _fills = [(el, bbox_of(el)) for el in iter_shapes(root)
@@ -918,11 +958,24 @@ def main():
     targets = [style_num(s) for s in styles] or sorted(STYLES)
     if test:
         icons = TEST_NAMES
+    # TODOS os SVGs-fonte de source/svg/<categoria>/ (2436 conceitos).
+    # Lista de (nome, categoria, caminho-fonte); --icons filtra por nome.
+    all_src = []
+    for dirpath, _dirs, files in os.walk(SRC):
+        rel = os.path.relpath(dirpath, SRC)
+        cat = "" if rel == "." else rel.split(os.sep)[0]
+        for f in sorted(files):
+            if f.endswith(".svg"):
+                all_src.append((f[:-4], cat, os.path.join(dirpath, f)))
+    all_src.sort()
     if icons:
-        names = [n + ".svg" for n in icons]
+        wanted = set(icons)
+        names = [t for t in all_src if t[0] in wanted]
+        missing = wanted - {t[0] for t in names}
+        for m in sorted(missing):
+            print(f"  AVISO ícone não encontrado: {m}")
     else:
-        # TODOS os SVGs-fonte de source/svg/ (484 conceitos pós-colisões)
-        names = sorted(f for f in os.listdir(SRC) if f.endswith(".svg"))
+        names = all_src
     for target in targets:
         slug = STYLES[target]
         out_svg = os.path.join(STYLES_DIR, slug, "svg")
@@ -930,14 +983,17 @@ def main():
         os.makedirs(out_svg, exist_ok=True)
         os.makedirs(out_png, exist_ok=True)
         ok, fail = 0, []
-        for fn in names:
-            name = fn[:-4]
+        for name, cat, src_path in names:
             try:
-                root = ET.parse(os.path.join(SRC, fn)).getroot()
+                root = ET.parse(src_path).getroot()
                 new = convert(root, name, target)
-                sp = os.path.join(out_svg, fn)
+                svg_dir = os.path.join(out_svg, cat) if cat else out_svg
+                png_dir = os.path.join(out_png, cat) if cat else out_png
+                os.makedirs(svg_dir, exist_ok=True)
+                os.makedirs(png_dir, exist_ok=True)
+                sp = os.path.join(svg_dir, name + ".svg")
                 write_svg(new, sp)
-                render_png(sp, os.path.join(out_png, name + ".png"))
+                render_png(sp, os.path.join(png_dir, name + ".png"))
                 ok += 1
             except Exception as ex:
                 fail.append((name, repr(ex)))

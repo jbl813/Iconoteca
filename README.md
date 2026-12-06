@@ -1,10 +1,12 @@
 # Iconoteca — Universal SVG Icon Library
 
+> 🌐 **Baixe os ícones no site: https://jbl813.github.io/Iconoteca** — busque por nome ou categoria, escolha um dos 10 estilos e baixe em SVG ou PNG.
+
 A universal, open-source SVG icon library. Every icon is drawn from scratch in a single Lineal Color source style and rendered by an engine into **10 styles** — so the same icon works on light backgrounds, dark backgrounds, in print, in apps, and in any design system.
 
-> **2436 icons** · **10 styles** · **62 categories** · SVG + PNG 128 px · MIT licensed
+> **2436 icons** · **10 styles** · **60 categories** · SVG + PNG 128 px · MIT licensed
 
-![Seed icons — Lineal Color](source/svg/check-circle.svg)
+![Seed icons — Lineal Color](source/svg/interface/check-circle.svg)
 
 ## Styles
 
@@ -98,7 +100,7 @@ Each icon is a standalone SVG (`viewBox="0 0 128 128"`, transparent background) 
 
 ```html
 <!-- SVG, inline -->
-<img src="styles/lineal-color/svg/shopping-cart.svg" width="24" height="24" alt="Shopping cart">
+<img src="styles/lineal-color/svg/commerce/shopping-cart.svg" width="24" height="24" alt="Shopping cart">
 
 <!-- PNG -->
 <img src="styles/lineal-color/png/shopping-cart.png" width="24" height="24" alt="Shopping cart">
@@ -139,8 +141,8 @@ iconoteca/
 ├── NOTICE.md
 ├── LICENSE
 ├── CHANGELOG.md
-├── icons.json            # index: name, legacy name, category, source + 10 style paths
-├── catalogo.json         # taxonomy: 62 categories with their icons
+├── icons.json            # index: name, category, source + 10 style paths
+├── catalogo.json         # taxonomy: 60 categories with their icons
 ├── rename_map.json       # legacy name -> new generic name
 ├── seed_rename.py        # script that seeded source/svg/ from the legacy set
 ├── docs/
@@ -149,12 +151,16 @@ iconoteca/
 │   └── CONTRIBUINDO.md   # contributing guide
 ├── source/
 │   ├── COLISOES.md       # how the 18 duplicate names were resolved
-│   └── svg/              # 2436 source icons (Lineal Color, kebab-case names)
+│   ├── TIGHTEN.md        # revision 2, part 1: sources tightened to fill the frame
+│   └── svg/              # 2436 source icons (Lineal Color, kebab-case names),
+│       └── <category>/   # one folder per category (60), e.g. svg/animals/dog.svg
 └── styles/
     ├── engine.py         # style engine (derives the 10 styles)
-    ├── valida10.py       # validator for the 10 styles
-    └── <style>/          # one folder per style, with svg/ and png/
+    ├── valida10.py       # validator for the 10 styles (incl. content bbox 2..126)
+    └── <style>/          # one folder per style, with svg/<category>/ and png/<category>/
 ```
+
+> **Tight fit (revision 2).** Every source icon is tightened to the maximum: its real content bounding box (including half the stroke width) fills ~6..122 of the 128 px frame, centered on (64, 64). Icons therefore look bigger and more consistent at small sizes, with no clipped geometry. Five icons are exceptions by design and keep their full-bleed drawing — `divider-left`, `divider-middle`, `divider-right`, `eclipse` and `milky-way` (see `source/TIGHTEN.md`).
 
 ## Contributing
 
@@ -170,7 +176,7 @@ MIT — see [`LICENSE`](LICENSE). Free for personal and commercial use.
 
 A **Iconoteca** é uma biblioteca universal de ícones SVG de código aberto. Cada ícone é desenhado do zero em um único estilo-fonte (Lineal Color) e renderizado por um motor em **10 estilos**, para funcionar em fundos claros e escuros, em impressão, em apps e em qualquer design system.
 
-- **2436 ícones** em 62 categorias, com nomes genéricos em inglês (`kebab-case`).
+- **2436 ícones** em 60 categorias, com nomes genéricos em inglês (`kebab-case`).
 - Cada ícone existe nos 10 estilos com o mesmo nome e o mesmo significado.
 - Para usar, basta copiar o SVG ou o PNG do estilo que você quer. Para gerar todos os estilos, rode `python3 styles/engine.py`.
 - Licença MIT — uso livre, inclusive comercial.

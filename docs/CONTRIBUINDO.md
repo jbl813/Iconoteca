@@ -7,8 +7,8 @@
    - Flat colors from the closed palette (see `styles/engine.py`: `FAMS_P1`).
    - Light/shadow layers in the same family's tones, 1–3 small details, 1 accent (4-point spark).
    - No text, numbers or letters (only symbols such as `#`, `@`, `!`, `+`, `%` drawn as shapes).
-   - Main object 100–112 px, inside x/y 8–120, optically centered at (64, 64).
-2. Save it in `source/svg/` with a generic English kebab-case name (e.g. `shopping-cart.svg`).
+   - Main object 100–112 px, inside x/y 8–120, optically centered at (64, 64). Since revision 2 the sources are tightened to the maximum: real content bbox ~6..122 (see `source/TIGHTEN.md`).
+2. Save it in `source/svg/<category>/` with a generic English kebab-case name (e.g. `shopping-cart.svg` in `commerce/`).
 3. Add it to `icons.json` and `catalogo.json` (name, category).
 4. Run the engine and the validator — both must pass with 0 errors:
    ```bash
@@ -25,4 +25,4 @@
 
 ## PT-BR
 
-Desenhe o ícone uma vez, em Lineal Color, salve em `source/svg/` com nome genérico em inglês (`kebab-case`), rode o motor e o validador (0 erros) e abra um PR.
+Desenhe o ícone uma vez, em Lineal Color, salve em `source/svg/<categoria>/` com nome genérico em inglês (`kebab-case`), rode o motor e o validador (0 erros) e abra um PR.

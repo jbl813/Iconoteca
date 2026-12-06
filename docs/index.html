@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Iconoteca — Biblioteca Universal de Ícones SVG</title>
+<meta name="description" content="2436 ícones SVG gratuitos em 10 estilos. Busque, visualize e baixe em SVG ou PNG. Licença MIT.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="logo">◈</span> Iconoteca</div>
+  <div class="search-wrap">
+    <input id="search" type="search" placeholder="Buscar ícone… ex: dog, coração, carro" autocomplete="off">
+  </div>
+  <div class="stats"><strong id="count">2436</strong> ícones · 10 estilos · MIT</div>
+</header>
+
+<section class="hero">
+  <h1>Ícones grátis para qualquer projeto</h1>
+  <p>Desenhados do zero, em 10 estilos. Escolha o estilo, clique no ícone e baixe em SVG ou PNG.</p>
+  <div id="styles" class="styles"></div>
+</section>
+
+<div class="layout">
+  <aside class="sidebar">
+    <h2>Categorias</h2>
+    <ul id="cats"></ul>
+  </aside>
+  <main>
+    <div class="toolbar">
+      <span id="showing"></span>
+      <label class="bg-toggle">Fundo:
+        <button id="bg-light" class="active">claro</button>
+        <button id="bg-dark">escuro</button>
+      </label>
+    </div>
+    <div id="grid" class="grid"></div>
+    <button id="more" class="more">Carregar mais</button>
+  </main>
+</div>
+
+<div id="modal" class="modal hidden">
+  <div class="modal-card">
+    <button id="close" class="close">✕</button>
+    <div id="preview" class="preview"></div>
+    <h3 id="m-name"></h3>
+    <p id="m-cat"></p>
+    <div class="actions">
+      <button id="dl-svg" class="btn primary">Baixar SVG</button>
+      <button id="dl-png" class="btn primary">Baixar PNG</button>
+      <button id="cp-svg" class="btn">Copiar SVG</button>
+      <button id="cp-url" class="btn">Copiar link</button>
+    </div>
+    <p id="m-status" class="status"></p>
+  </div>
+</div>
+
+<footer>
+  <p>Iconoteca — Universal SVG Icon Library · Licença MIT · Uso livre, inclusive comercial.</p>
+  <p>Made with Muse AI — Feito com Muse IA. Icons generated with Muse AI.</p>
+  <p><a href="https://github.com/jbl813/Iconoteca">Ver no GitHub</a></p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>

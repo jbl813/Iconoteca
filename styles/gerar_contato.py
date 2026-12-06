@@ -23,8 +23,13 @@ def font(size):
     return ImageFont.load_default()
 
 def sheet(slug, bg, out):
-    names = sorted(f[:-4] for f in os.listdir(os.path.join(BASE, slug, "png"))
-                   if f.endswith(".png"))
+    names = []  # (nome, caminho-relativo-em-png/)
+    png_root = os.path.join(BASE, slug, "png")
+    for dirpath, _dirs, files in os.walk(png_root):
+        for f in sorted(files):
+            if f.endswith(".png"):
+                names.append((f[:-4], os.path.relpath(os.path.join(dirpath, f), png_root)))
+    names.sort()
     rows = (len(names) + COLS - 1) // COLS
     W, H = COLS * CELL, 64 + rows * ROW_H
     img = Image.new("RGB", (W, H), bg)
@@ -34,10 +39,10 @@ def sheet(slug, bg, out):
     f_big, f_small = font(30), font(13)
     title = f"FOLHA DE CONTATO — {slug} — {len(names)} ícones · 64 px"
     d.text((16, 14), title, fill=fg, font=f_big)
-    for i, name in enumerate(names):
+    for i, (name, rel) in enumerate(names):
         r, c = divmod(i, COLS)
         x, y = c * CELL, 64 + r * ROW_H
-        im = Image.open(os.path.join(BASE, slug, "png", name + ".png")).resize((ICON, ICON))
+        im = Image.open(os.path.join(BASE, slug, "png", rel)).resize((ICON, ICON))
         img.paste(im, (x + (CELL - ICON) // 2, y), im)
         label = name if len(name) <= 15 else name[:14] + "…"
         tw = d.textlength(label, font=f_small)

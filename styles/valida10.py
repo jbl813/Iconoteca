@@ -3,14 +3,31 @@
 Uso: python3 valida10.py ESTILO PASTA [--sem-png] [--test]
 ESTILO = 1..10 ou slug (lineal-color, flat-black, flat-white, outline-black,
 outline-white, flat-color, neon, pastel, duotone, gradient).
-PASTA contém NOME.svg (e NOME.png). --test valida só os arquivos presentes
-(sem erro de "SVG faltando"). Sai com código 1 se houver ERRO."""
+PASTA = pasta do estilo (styles/<slug>), com svg/<categoria>/NOME.svg e
+png/<categoria>/NOME.png. --test valida só os arquivos presentes
+(sem erro de "SVG faltando"). Checa também o conteúdo desenhado em
+2..126 (incluindo meia-largura do traço), exceto as 5 exceções de
+source/TIGHTEN.md (divider-left/middle/right, eclipse, milky-way), que
+podem tocar a borda por desenho. Sai com código 1 se houver ERRO."""
 import sys, os, re, struct
 import xml.etree.ElementTree as ET
 
-# Catálogo = todos os SVGs-fonte de source/svg/ (484 conceitos pós-colisões)
+# Catálogo = todos os SVGs-fonte de source/svg/<categoria>/ (2436 conceitos)
 _SRC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "source", "svg")
-KEYS = sorted(f[:-4] for f in os.listdir(_SRC_DIR) if f.endswith(".svg")) if os.path.isdir(_SRC_DIR) else []
+CAT_OF = {}
+if os.path.isdir(_SRC_DIR):
+    for _dp, _ds, _fs in os.walk(_SRC_DIR):
+        _rel = os.path.relpath(_dp, _SRC_DIR)
+        _cat = "" if _rel == "." else _rel.split(os.sep)[0]
+        for _f in _fs:
+            if _f.endswith(".svg"):
+                CAT_OF[_f[:-4]] = _cat
+KEYS = sorted(CAT_OF)
+
+# Exceções do aperto (source/TIGHTEN.md): o desenho É a margem — sem
+# checagem de bbox de conteúdo.
+BBOX_EXCEPTIONS = {"divider-left", "divider-middle", "divider-right",
+                   "eclipse", "milky-way"}
 
 STYLES = {1: "lineal-color", 2: "flat-black", 3: "flat-white",
           4: "outline-black", 5: "outline-white", 6: "flat-color",
@@ -47,6 +64,51 @@ PACK = style_num(sys.argv[1])
 DIR = sys.argv[2]
 NO_PNG = '--sem-png' in sys.argv
 TEST = '--test' in sys.argv
+
+# Resolve a pasta do estilo: styles/<slug>/ tem svg/ e png/ (por categoria);
+# aceita também a pasta svg/ diretamente ou o layout plano legado.
+if os.path.isdir(os.path.join(DIR, "svg")):
+    SVG_DIR, PNG_DIR = os.path.join(DIR, "svg"), os.path.join(DIR, "png")
+elif os.path.basename(os.path.normpath(DIR)) == "svg":
+    SVG_DIR = DIR
+    PNG_DIR = os.path.join(os.path.dirname(os.path.normpath(DIR)), "png")
+else:
+    SVG_DIR, PNG_DIR = DIR, DIR
+
+def cat_path(base, key, ext):
+    cat = CAT_OF.get(key, "")
+    return os.path.join(base, cat, key + ext) if cat else os.path.join(base, key + ext)
+
+# BBox de conteúdo (geometria achatada + meia-largura do traço), via o
+# parser do motor. Tolerância de 0,5 px: o achatamento amostra as curvas.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import engine as _eng
+
+def content_bbox(root):
+    x0, y0, x1, y1 = None, None, None, None
+    for el in root.iter():
+        if _eng.tag(el) not in _eng.SHAPES:
+            continue
+        pts = _eng.shape_points(el)
+        if not pts:
+            continue
+        sw = 0.0
+        if (el.get("stroke") or "none").lower() != "none":
+            try:
+                sw = float(el.get("stroke-width", "6") or "6")
+            except ValueError:
+                sw = 6.0
+        e = sw / 2.0
+        xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+        lo_x, lo_y = min(xs) - e, min(ys) - e
+        hi_x, hi_y = max(xs) + e, max(ys) + e
+        x0 = lo_x if x0 is None else min(x0, lo_x)
+        y0 = lo_y if y0 is None else min(y0, lo_y)
+        x1 = hi_x if x1 is None else max(x1, hi_x)
+        y1 = hi_y if y1 is None else max(y1, hi_y)
+    if x0 is None:
+        return None
+    return (x0, y0, x1, y1)
 
 OK_TAGS = {'svg', 'g', 'path', 'circle', 'ellipse', 'rect', 'line', 'polyline',
            'polygon', 'title', 'desc'}
@@ -114,14 +176,15 @@ def walk(el, key, inh, grad_ids):
         walk(ch, key, cur, grad_ids)
 
 seen = set()
-for f in os.listdir(DIR):
-    b, ext = os.path.splitext(f)
-    if ext in ('.svg', '.png'):
-        seen.add(b)
-        if b not in KEYS:
-            E(b, 'arquivo com nome fora do catálogo')
+for _dp, _ds, _fs in os.walk(SVG_DIR):
+    for f in _fs:
+        b, ext = os.path.splitext(f)
+        if ext in ('.svg', '.png'):
+            seen.add(b)
+            if b not in KEYS:
+                E(b, 'arquivo com nome fora do catálogo')
 for k in KEYS:
-    p = os.path.join(DIR, k + '.svg')
+    p = cat_path(SVG_DIR, k, '.svg')
     if not os.path.exists(p):
         if not TEST:
             E(k, 'SVG faltando')
@@ -151,8 +214,14 @@ for k in KEYS:
                 if len(stops) < 2:
                     E(k, f'gradiente {gid} com menos de 2 stops')
     walk(root, k, {}, grad_ids)
+    # conteúdo desenhado em 2..126 (tolerância 0,5 px p/ achatamento de curva)
+    if k not in BBOX_EXCEPTIONS:
+        bb = content_bbox(root)
+        if bb is not None and (bb[0] < 1.5 or bb[1] < 1.5 or bb[2] > 126.5 or bb[3] > 126.5):
+            E(k, f'conteúdo fora de 2..126: bbox '
+                 f'{bb[0]:.1f}..{bb[2]:.1f} x {bb[1]:.1f}..{bb[3]:.1f}')
     if not NO_PNG:
-        q = os.path.join(DIR, k + '.png')
+        q = cat_path(PNG_DIR, k, '.png')
         if not os.path.exists(q):
             E(k, 'PNG faltando')
             continue
@@ -167,7 +236,7 @@ for k in KEYS:
             E(k, f'PNG {len(d)} bytes (máx 262144)')
         if ct not in (4, 6) and b'tRNS' not in d:
             E(k, 'PNG sem transparência')
-done = [k for k in KEYS if os.path.exists(os.path.join(DIR, k + '.svg'))]
+done = [k for k in KEYS if os.path.exists(cat_path(SVG_DIR, k, '.svg'))]
 print(f'Estilo {PACK} ({STYLES[PACK]}): {len(done)}/{len(KEYS)} SVG encontrados | '
       f'{len(errs)} erro(s) | {len(warns)} aviso(s)')
 for line in errs[:80] + warns[:40]:

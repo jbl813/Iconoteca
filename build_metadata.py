@@ -1,8 +1,14 @@
 #!/usr/bin/env python3
-"""Iconoteca — metadados do build 0.3.0.
+"""Iconoteca — metadados do build 0.4.0.
 Gera icons.json (2436 conceitos x 10 estilos), catalogo.json e atualiza
 README.md e CHANGELOG.md. Roda DEPOIS do build dos estilos.
-"""
+Categorias = subpastas de source/svg/ (autoridade: catalogo.json)."""
+import ast, json, os
+
+BASE = os.path.expanduser("~/workspace/iconoteca")
+SRC = os.path.join(BASE, "source")
+STYLES = ["lineal-color", "flat-black", "flat-white", "outline-black",
+          "outline-white", "flat-color", "neon", "pastel", "duotone", "gradient"]
 import ast, json, os
 
 BASE = os.path.expanduser("~/workspace/iconoteca")
@@ -95,17 +101,34 @@ def category_of(name):
         return CAT.get(owner[name], owner[name])
     return "misc"
 
-disk = sorted(f[:-4] for f in os.listdir(os.path.join(SRC, "svg")) if f.endswith(".svg"))
+# Categorias = subpastas de source/svg/ (1 ícone = 1 categoria).
+# catalogo.json é a autoridade; a pasta no disco deve bater com ela.
+_cat_of = {}
+for _c in json.load(open(os.path.join(BASE, "catalogo.json")))["categories"]:
+    for _n in _c["icons"]:
+        _cat_of[_n] = _c["name"]
+
+disk = []
+for _dp, _ds, _fs in os.walk(os.path.join(SRC, "svg")):
+    _rel = os.path.relpath(_dp, os.path.join(SRC, "svg"))
+    _cat = "" if _rel == "." else _rel.split(os.sep)[0]
+    for _f in sorted(_fs):
+        if _f.endswith(".svg"):
+            disk.append((_f[:-4], _cat))
+disk.sort()
+for _name, _cat in disk:
+    assert _cat_of.get(_name) == _cat, f"categoria divergente: {_name} (pasta={_cat}, catalogo={_cat_of.get(_name)})"
 items = []
-for name in disk:
+for name, cat in disk:
+    cat_dir = f"{cat}/" if cat else ""
     items.append({
         "name": name,
-        "category": category_of(name),
-        "source": f"source/svg/{name}.svg",
-        "styles": {s: {"svg": f"styles/{s}/svg/{name}.svg",
-                       "png": f"styles/{s}/png/{name}.png"} for s in STYLES},
+        "category": cat or "misc",
+        "source": f"source/svg/{cat_dir}{name}.svg",
+        "styles": {s: {"svg": f"styles/{s}/svg/{cat_dir}{name}.svg",
+                       "png": f"styles/{s}/png/{cat_dir}{name}.png"} for s in STYLES},
     })
-out = {"library": "iconoteca", "version": "0.3.0", "total": len(items),
+out = {"library": "iconoteca", "version": "0.4.0", "total": len(items),
        "styles": STYLES, "icons": items}
 json.dump(out, open(os.path.join(BASE, "icons.json"), "w"), ensure_ascii=False, indent=1)
 print(f"icons.json: {len(items)} conceitos")
@@ -114,7 +137,7 @@ print(f"icons.json: {len(items)} conceitos")
 cats = {}
 for it in items:
     cats.setdefault(it["category"], []).append(it["name"])
-catalogo = {"version": "0.3.0", "total": len(items),
+catalogo = {"version": "0.4.0", "total": len(items),
             "categories": [{"name": c, "count": len(v), "icons": sorted(v)}
                            for c, v in sorted(cats.items())]}
 json.dump(catalogo, open(os.path.join(BASE, "catalogo.json"), "w"), ensure_ascii=False, indent=1)
@@ -124,6 +147,8 @@ print(f"catalogo.json: {len(cats)} categorias")
 readme = open(os.path.join(BASE, "README.md"), encoding="utf-8").read()
 n_cats = len(cats)
 readme = readme.replace("**484 icons**", f"**{len(items)} icons**")
+readme = readme.replace("62 categories", f"{n_cats} categories")
+readme = readme.replace("em 62 categorias", f"em {n_cats} categorias")
 readme = readme.replace("**20 categories**", f"**{n_cats} categories**")
 readme = readme.replace("the same 484 icon names", f"the same {len(items)} icon names")
 readme = readme.replace("for all 484 icons", f"for all {len(items)} icons")

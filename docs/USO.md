@@ -5,8 +5,8 @@
 Every icon is a standalone SVG (`viewBox="0 0 128 128"`, transparent background) and a 128×128 transparent PNG. Pick a style folder and use the file with the icon's name:
 
 ```html
-<img src="styles/lineal-color/svg/star.svg" width="24" height="24" alt="Star">
-<img src="styles/neon/png/star.png" width="24" height="24" alt="Star">
+<img src="styles/lineal-color/svg/status/star.svg" width="24" height="24" alt="Star">
+<img src="styles/neon/png/status/star.png" width="24" height="24" alt="Star">
 ```
 
 ### Which style should I use?
@@ -30,7 +30,7 @@ print([i["name"] for i in icons if i["category"] == "commerce"][:5])
 
 ## Building styles from source
 
-Source icons live in `source/svg/` (Lineal Color). The engine derives the other styles:
+Source icons live in `source/svg/<category>/` (Lineal Color, one folder per category). The engine derives the other styles:
 
 ```bash
 # Test the engine (5 icons x 10 styles)
