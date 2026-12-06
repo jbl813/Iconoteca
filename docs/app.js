@@ -67,10 +67,16 @@ function renderGrid() {
   const bg = tileBg();
   grid.innerHTML = show.map(i => `
     <button class="tile" data-name="${i.name}" style="background:${bg}" title="${i.name}">
+      <span class="quick-dl" data-name="${i.name}" title="Baixar SVG rápido"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m6 11 6 6 6-6"/><path d="M4 21h16"/></svg></span>
       <img loading="lazy" src="${iconUrl(i, "svg")}" alt="${i.name}">
-      <span>${i.name}</span>
+      <span class="tile-name">${i.name}</span>
     </button>`).join("");
   grid.querySelectorAll(".tile").forEach(t => t.onclick = () => openModal(t.dataset.name));
+  grid.querySelectorAll(".quick-dl").forEach(q => q.onclick = e => {
+    e.stopPropagation();
+    const icon = icons.find(i => i.name === q.dataset.name);
+    if (icon) downloadIcon(icon, "svg");
+  });
   document.getElementById("showing").textContent =
     `Mostrando ${show.length} de ${list.length} ícones`;
   document.getElementById("more").style.display = list.length > state.shown ? "block" : "none";
@@ -90,6 +96,19 @@ function openModal(name) {
 }
 
 function closeModal() { document.getElementById("modal").classList.add("hidden"); }
+
+// Baixa um ícone direto da grade, sem abrir o modal
+async function downloadIcon(icon, kind) {
+  try {
+    const r = await fetch(REPO + icon.styles[state.style][kind]);
+    const blob = await r.blob();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${icon.name}-${state.style}.${kind}`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  } catch (e) { /* falha silenciosa: o usuário pode abrir o modal */ }
+}
 
 async function download(kind) {
   if (!current) return;
@@ -158,6 +177,7 @@ document.getElementById("search").addEventListener("input", e => {
 });
 document.getElementById("more").onclick = () => { state.shown += 240; renderGrid(); };
 document.getElementById("close").onclick = closeModal;
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
 document.getElementById("modal").addEventListener("click", e => { if (e.target.id === "modal") closeModal(); });
 document.getElementById("dl-svg").onclick = () => download("svg");
 document.getElementById("dl-png").onclick = () => download("png");
